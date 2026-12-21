@@ -8,6 +8,7 @@ import { persistProfile } from '../persistProfile';
 import { useAuth } from '../../../context/AuthContext';
 import { userService } from '../../../services';
 import { VENUE_PREFERENCES } from '../../../constants/profile';
+import { toggleInList } from '../../../utils/profile';
 import { spacing } from '../../../theme';
 
 const CELEBRATION_MS = 1500;
@@ -23,12 +24,7 @@ export default function ProfileAvailabilityScreen({ navigation }) {
   const [error, setError] = useState('');
   const [celebrating, setCelebrating] = useState(false);
 
-  const togglePreference = (value) =>
-    updateDraft({
-      venuePreferences: draft.venuePreferences.includes(value)
-        ? draft.venuePreferences.filter((item) => item !== value)
-        : [...draft.venuePreferences, value],
-    });
+  const togglePreference = (value) => updateDraft({ venuePreferences: toggleInList(draft.venuePreferences, value) });
 
   const finish = async () => {
     setSaving(true);

@@ -1,12 +1,15 @@
 /** Pure helpers for profile forms (kept out of components so they can be unit-tested). */
 
+/** Adds the item if it is missing, removes it if it is there (returns a new array). */
+export const toggleInList = (list, item) => (list.includes(item) ? list.filter((value) => value !== item) : [...list, item]);
+
 /**
  * Turns a weekly time slot on or off. Days with no slots are removed.
  * availability shape: { mon: ['morning', 'evening'], sat: ['night'] }
  */
 export function toggleSlot(availability, dayKey, slotKey) {
   const slots = availability[dayKey] ?? [];
-  const nextSlots = slots.includes(slotKey) ? slots.filter((slot) => slot !== slotKey) : [...slots, slotKey];
+  const nextSlots = toggleInList(slots, slotKey);
   const next = { ...availability, [dayKey]: nextSlots };
   if (nextSlots.length === 0) delete next[dayKey];
   return next;
