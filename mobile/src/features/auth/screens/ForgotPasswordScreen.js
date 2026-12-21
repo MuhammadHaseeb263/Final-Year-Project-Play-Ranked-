@@ -6,6 +6,7 @@ import useForm from '../../../hooks/useForm';
 import { useToast } from '../../../context/ToastContext';
 import { authService } from '../../../services';
 import { compactErrors, validateEmail } from '../../../utils/validation';
+import { normalizeEmail } from '../../../utils/format';
 import { ROUTES } from '../../../navigation/routes';
 import { colors, spacing } from '../../../theme';
 
@@ -24,7 +25,7 @@ export default function ForgotPasswordScreen({ navigation, route }) {
   );
 
   const submit = handleSubmit(async ({ email, method }) => {
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = normalizeEmail(email);
     await authService.requestPasswordReset({ email: normalizedEmail, method });
     if (method === METHODS.OTP) {
       navigation.navigate(ROUTES.VERIFY_OTP, { email: normalizedEmail });

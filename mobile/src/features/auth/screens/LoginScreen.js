@@ -7,6 +7,7 @@ import GoogleSignInButton from '../components/GoogleSignInButton';
 import useForm from '../../../hooks/useForm';
 import { useAuth } from '../../../context/AuthContext';
 import { validateLoginForm } from '../../../utils/validation';
+import { normalizeEmail } from '../../../utils/format';
 import { ROUTES } from '../../../navigation/routes';
 import { config } from '../../../config/env';
 import { spacing } from '../../../theme';
@@ -20,7 +21,7 @@ export default function LoginScreen({ navigation }) {
   const { values, errors, formError, isSubmitting, field, handleSubmit } = useForm({ email: '', password: '' }, validateLoginForm);
   const passwordRef = useRef(null);
 
-  const submit = handleSubmit(({ email, password }) => login({ email: email.trim().toLowerCase(), password }));
+  const submit = handleSubmit(({ email, password }) => login({ email: normalizeEmail(email), password }));
 
   return (
     <Screen>

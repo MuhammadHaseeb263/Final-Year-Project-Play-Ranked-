@@ -1,5 +1,6 @@
 import ApiError from '../api/ApiError';
 import { tokenStorage } from '../storage/tokenStorage';
+import { normalizeEmail } from '../../utils/format';
 
 /**
  * In-memory stand-in for the backend, used when EXPO_PUBLIC_USE_MOCK_API=true.
@@ -46,7 +47,7 @@ const resetTokens = new Map(); // resetToken -> userId
 
 const toPublicUser = ({ password: _password, ...user }) => ({ ...user });
 const findByEmail = (email) =>
-  [...users.values()].find((user) => user.email === email.trim().toLowerCase());
+  [...users.values()].find((user) => user.email === normalizeEmail(email));
 
 function session(user) {
   return {
@@ -60,7 +61,7 @@ function newUser({ fullName, email, role, authProvider, password }) {
   const user = {
     id,
     fullName: fullName.trim(),
-    email: email.trim().toLowerCase(),
+    email: normalizeEmail(email),
     password,
     role,
     authProvider,
