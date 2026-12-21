@@ -1,34 +1,33 @@
 import { displayToIsoDate, isoToDisplayDate } from '../../utils/format';
+import { SEARCH_RADIUS } from '../../constants/profile';
 
-/** Fields a player may edit (US-05). Keeping one list avoids drift between setup and edit. */
-export const EDITABLE_PROFILE_FIELDS = [
-  'fullName',
-  'username',
-  'dateOfBirth',
-  'gender',
-  'city',
-  'bio',
-  'sports',
-  'availability',
-  'searchRadiusKm',
-  'venuePreferences',
-  'location',
-];
-
-/** API user -> form values (dates shown as DD/MM/YYYY). */
-export const toFormValues = (user) => ({
-  fullName: user.fullName ?? '',
-  username: user.username ?? '',
-  dateOfBirth: isoToDisplayDate(user.dateOfBirth),
-  gender: user.gender ?? '',
-  city: user.city ?? '',
-  bio: user.bio ?? '',
-  sports: user.sports ?? [],
-  availability: user.availability ?? {},
-  searchRadiusKm: user.searchRadiusKm ?? 10,
-  venuePreferences: user.venuePreferences ?? [],
-  location: user.location ?? null,
+/**
+ * Every field a player may edit (US-05) with the value used while it is not set yet.
+ * A function, so each form gets its own arrays and objects.
+ */
+const profileDefaults = () => ({
+  fullName: '',
+  username: '',
+  dateOfBirth: null,
+  gender: '',
+  city: '',
+  bio: '',
+  sports: [],
+  availability: {},
+  searchRadiusKm: SEARCH_RADIUS.default,
+  venuePreferences: [],
+  location: null,
 });
+
+/** Fields a player may edit (US-05). Derived from the defaults, so the two lists cannot drift apart. */
+export const EDITABLE_PROFILE_FIELDS = Object.keys(profileDefaults());
+
+/** API user -> form values; null and missing fields get their default (dates shown as DD/MM/YYYY). */
+export const toFormValues = (user) => {
+  const defaults = profileDefaults();
+  const values = Object.fromEntries(EDITABLE_PROFILE_FIELDS.map((field) => [field, user[field] ?? defaults[field]]));
+  return { ...values, dateOfBirth: isoToDisplayDate(values.dateOfBirth) };
+};
 
 const TRIMMED_FIELDS = ['fullName', 'username', 'bio'];
 
