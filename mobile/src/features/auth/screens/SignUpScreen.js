@@ -13,6 +13,7 @@ import {
   TopBar,
 } from '../../../components';
 import AuthHeader from '../components/AuthHeader';
+import EmailField from '../components/EmailField';
 import FooterLink from '../components/FooterLink';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import useForm from '../../../hooks/useForm';
@@ -72,14 +73,8 @@ export default function SignUpScreen({ navigation, route }) {
           onSubmitEditing={() => emailRef.current?.focus()}
           error={errors.fullName}
         />
-        <TextField
+        <EmailField
           ref={emailRef}
-          label="Email"
-          placeholder="ali.raza@gmail.com"
-          leftIcon="mail-outline"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          textContentType="emailAddress"
           returnKeyType="next"
           value={values.email}
           onChangeText={field('email')}

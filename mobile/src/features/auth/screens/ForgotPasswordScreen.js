@@ -1,7 +1,8 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Chip, ErrorBanner, Icon, Screen, TextField, TopBar } from '../../../components';
+import { Button, Chip, ErrorBanner, Icon, Screen, TopBar } from '../../../components';
 import AuthHeader from '../components/AuthHeader';
+import EmailField from '../components/EmailField';
 import useForm from '../../../hooks/useForm';
 import { useToast } from '../../../context/ToastContext';
 import { authService } from '../../../services';
@@ -48,12 +49,7 @@ export default function ForgotPasswordScreen({ navigation, route }) {
       </AuthHeader>
       <View style={styles.form}>
         <ErrorBanner message={formError} />
-        <TextField
-          label="Email"
-          placeholder="ali.raza@gmail.com"
-          leftIcon="mail-outline"
-          keyboardType="email-address"
-          autoCapitalize="none"
+        <EmailField
           value={values.email}
           onChangeText={field('email')}
           onSubmitEditing={submit}

@@ -1,7 +1,8 @@
 import React, { useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { AppText, Button, DividerText, ErrorBanner, PasswordField, Screen, TextField, TopBar } from '../../../components';
+import { AppText, Button, DividerText, ErrorBanner, PasswordField, Screen, TopBar } from '../../../components';
 import AuthHeader from '../components/AuthHeader';
+import EmailField from '../components/EmailField';
 import FooterLink from '../components/FooterLink';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import useForm from '../../../hooks/useForm';
@@ -29,13 +30,7 @@ export default function LoginScreen({ navigation }) {
       <AuthHeader title="Welcome back" subtitle="Log in to find your next match." />
       <View style={styles.form}>
         <ErrorBanner message={formError} />
-        <TextField
-          label="Email"
-          placeholder="ali.raza@gmail.com"
-          leftIcon="mail-outline"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          textContentType="emailAddress"
+        <EmailField
           returnKeyType="next"
           value={values.email}
           onChangeText={field('email')}
