@@ -10,9 +10,11 @@ import { normalizeEmail } from '../../utils/format';
  * Demo account: ali.raza@gmail.com / Playranked@1   Demo OTP: 123456
  */
 export const MOCK_OTP = '123456';
-const NETWORK_DELAY_MS = 600;
 
-const wait = (ms = NETWORK_DELAY_MS) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Simulated network delays, so loading states can be seen in demos. */
+const DELAY = { write: 600, read: 300, quick: 200 };
+
+const wait = (ms = DELAY.write) => new Promise((resolve) => setTimeout(resolve, ms));
 let nextId = 2;
 
 const users = new Map([
@@ -46,6 +48,13 @@ const users = new Map([
 const resetTokens = new Map(); // resetToken -> userId
 
 const toPublicUser = ({ password: _password, ...user }) => ({ ...user });
+
+/** An error tied to one form field, shown under that input (same shape as the backend). */
+const fieldError = (status, code, field, message) =>
+  new ApiError({ status, code, message, details: [{ field, message }] });
+
+const isUsernameTaken = (username, exceptUserId) =>
+  [...users.values()].some((other) => other.id !== exceptUserId && other.username === username);
 const findByEmail = (email) =>
   [...users.values()].find((user) => user.email === normalizeEmail(email));
 
@@ -92,14 +101,7 @@ async function currentUser() {
 export const mockAuthApi = {
   async register({ fullName, email, password, role }) {
     await wait();
-    if (findByEmail(email)) {
-      throw new ApiError({
-        status: 409,
-        code: 'EMAIL_TAKEN',
-        message: 'An account with this email already exists',
-        details: [{ field: 'email', message: 'An account with this email already exists' }],
-      });
-    }
+    if (findByEmail(email)) throw fieldError(409, 'EMAIL_TAKEN', 'email', 'An account with this email already exists');
     return session(newUser({ fullName, email, role, authProvider: 'LOCAL', password }));
   },
 
@@ -123,14 +125,7 @@ export const mockAuthApi = {
 
   async requestPasswordReset({ email }) {
     await wait();
-    if (!findByEmail(email)) {
-      throw new ApiError({
-        status: 404,
-        code: 'EMAIL_NOT_FOUND',
-        message: 'No account found with this email',
-        details: [{ field: 'email', message: 'No account found with this email' }],
-      });
-    }
+    if (!findByEmail(email)) throw fieldError(404, 'EMAIL_NOT_FOUND', 'email', 'No account found with this email');
     console.warn(`[mock] Password reset OTP for ${email}: ${MOCK_OTP}`);
     return { message: 'Recovery code sent' };
   },
@@ -156,40 +151,31 @@ export const mockAuthApi = {
   },
 
   async logout() {
-    await wait(200);
+    await wait(DELAY.quick);
     return { message: 'Logged out' };
   },
 };
 
 export const mockUserApi = {
   async getMe() {
-    await wait(300);
+    await wait(DELAY.read);
     return toPublicUser(await currentUser());
   },
 
   async updateMe(changes) {
     await wait();
     const user = await currentUser();
-    if (changes.username) {
-      const taken = [...users.values()].some((other) => other.id !== user.id && other.username === changes.username);
-      if (taken) {
-        throw new ApiError({
-          status: 409,
-          code: 'USERNAME_TAKEN',
-          message: 'This username is taken',
-          details: [{ field: 'username', message: 'This username is taken' }],
-        });
-      }
+    if (changes.username && isUsernameTaken(changes.username, user.id)) {
+      throw fieldError(409, 'USERNAME_TAKEN', 'username', 'This username is taken');
     }
     Object.assign(user, changes);
     return toPublicUser(user);
   },
 
   async checkUsername(username) {
-    await wait(300);
+    await wait(DELAY.read);
     const me = await currentUser();
-    const available = ![...users.values()].some((user) => user.id !== me.id && user.username === username);
-    return { available };
+    return { available: !isUsernameTaken(username, me.id) };
   },
 
   async uploadAvatar(file) {
