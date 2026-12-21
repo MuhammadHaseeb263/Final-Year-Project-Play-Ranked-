@@ -2,15 +2,15 @@ import ApiError from '../api/ApiError';
 import { tokenStorage } from '../storage/tokenStorage';
 import { normalizeEmail } from '../../utils/format';
 import { SEARCH_RADIUS } from '../../constants/profile';
+import { DEMO_ACCOUNT, DEMO_OTP } from '../../config/demo';
 
 /**
  * In-memory stand-in for the backend, used when EXPO_PUBLIC_USE_MOCK_API=true.
  * It has the same functions, responses and error codes as authApi/userApi, so screens
  * cannot tell the difference. Data resets when the app reloads.
  *
- * Demo account: ali.raza@gmail.com / Playranked@1   Demo OTP: 123456
+ * Demo account and OTP come from config/demo.js.
  */
-export const MOCK_OTP = '123456';
 
 /** Simulated network delays, so loading states can be seen in demos. */
 const DELAY = { write: 600, read: 300, quick: 200 };
@@ -24,8 +24,8 @@ const users = new Map([
     {
       id: 'u1',
       fullName: 'Ali Raza',
-      email: 'ali.raza@gmail.com',
-      password: 'Playranked@1',
+      email: DEMO_ACCOUNT.email,
+      password: DEMO_ACCOUNT.password,
       role: 'PLAYER',
       authProvider: 'LOCAL',
       username: 'ali.raza',
@@ -127,14 +127,14 @@ export const mockAuthApi = {
   async requestPasswordReset({ email }) {
     await wait();
     if (!findByEmail(email)) throw fieldError(404, 'EMAIL_NOT_FOUND', 'email', 'No account found with this email');
-    console.warn(`[mock] Password reset OTP for ${email}: ${MOCK_OTP}`);
+    console.warn(`[mock] Password reset OTP for ${email}: ${DEMO_OTP}`);
     return { message: 'Recovery code sent' };
   },
 
   async verifyResetOtp({ email, otp }) {
     await wait();
     const user = findByEmail(email);
-    if (!user || otp !== MOCK_OTP) {
+    if (!user || otp !== DEMO_OTP) {
       throw new ApiError({ status: 400, code: 'INVALID_OTP', message: 'Invalid or expired code' });
     }
     const resetToken = `mock-reset.${user.id}.${Date.now()}`;

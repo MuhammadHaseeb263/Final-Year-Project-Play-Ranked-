@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText, Button, DividerText, ErrorBanner, PasswordField, Screen, TopBar } from '../../../components';
 import AuthHeader from '../components/AuthHeader';
 import EmailField from '../components/EmailField';
+import DemoHint from '../components/DemoHint';
 import FooterLink from '../components/FooterLink';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import useForm from '../../../hooks/useForm';
@@ -10,7 +11,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { validateLoginForm } from '../../../utils/validation';
 import { normalizeEmail } from '../../../utils/format';
 import { ROUTES } from '../../../navigation/routes';
-import { config } from '../../../config/env';
+import { DEMO_ACCOUNT } from '../../../config/demo';
 import { spacing } from '../../../theme';
 
 /**
@@ -56,11 +57,9 @@ export default function LoginScreen({ navigation }) {
         <DividerText />
         <GoogleSignInButton disabled={isSubmitting} />
         <FooterLink text="New here?" linkText="Create account" onPress={() => navigation.navigate(ROUTES.ROLE_SELECT)} />
-        {config.useMockApi && (
-          <AppText variant="caption" color="muted" align="center">
-            Demo account: ali.raza@gmail.com · Playranked@1
-          </AppText>
-        )}
+        <DemoHint>
+          Demo account: {DEMO_ACCOUNT.email} · {DEMO_ACCOUNT.password}
+        </DemoHint>
       </View>
     </Screen>
   );
