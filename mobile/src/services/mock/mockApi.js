@@ -3,6 +3,9 @@ import { tokenStorage } from '../storage/tokenStorage';
 import { normalizeEmail } from '../../utils/format';
 import { SEARCH_RADIUS } from '../../constants/profile';
 import { DEMO_ACCOUNT, DEMO_OTP } from '../../config/demo';
+import { LOGIN_LOCKOUT, MINUTE_MS, SESSION } from '../../config/security';
+import { clock } from './clock';
+import { createLoginLockout } from './loginLockout';
 
 /**
  * In-memory stand-in for the backend, used when EXPO_PUBLIC_USE_MOCK_API=true.
@@ -47,6 +50,7 @@ const users = new Map([
   ],
 ]);
 const resetTokens = new Map(); // resetToken -> userId
+const lockout = createLoginLockout({ maxAttempts: LOGIN_LOCKOUT.maxAttempts, lockMs: LOGIN_LOCKOUT.lockMinutes * MINUTE_MS, now: () => clock.now() });
 
 const toPublicUser = ({ password: _password, ...user }) => ({ ...user });
 
@@ -59,11 +63,14 @@ const isUsernameTaken = (username, exceptUserId) =>
 const findByEmail = (email) =>
   [...users.values()].find((user) => user.email === normalizeEmail(email));
 
+/** Access tokens carry their expiry time: "mock-access.<userId>.<expiresAtMs>". */
+const issueTokens = (user) => ({
+  accessToken: `mock-access.${user.id}.${clock.now() + SESSION.accessTokenMinutes * MINUTE_MS}`,
+  refreshToken: `mock-refresh.${user.id}`,
+});
+
 function session(user) {
-  return {
-    user: toPublicUser(user),
-    tokens: { accessToken: `mock-access.${user.id}`, refreshToken: `mock-refresh.${user.id}` },
-  };
+  return { user: toPublicUser(user), tokens: issueTokens(user) };
 }
 
 function newUser({ fullName, email, role, authProvider, password }) {
@@ -94,8 +101,10 @@ function newUser({ fullName, email, role, authProvider, password }) {
 
 async function currentUser() {
   const { accessToken } = await tokenStorage.getTokens();
-  const user = users.get(accessToken?.split('.')[1]);
+  const [, userId, expiresAt] = accessToken?.split('.') ?? [];
+  const user = users.get(userId);
   if (!user) throw new ApiError({ status: 401, code: 'UNAUTHORIZED', message: 'Please sign in again' });
+  if (!(Number(expiresAt) > clock.now())) throw new ApiError({ status: 401, code: 'TOKEN_EXPIRED', message: 'Your session expired' });
   return user;
 }
 
@@ -108,10 +117,17 @@ export const mockAuthApi = {
 
   async login({ email, password }) {
     await wait();
+    const key = normalizeEmail(email);
+    const minutesLeft = lockout.minutesLocked(key);
+    if (minutesLeft > 0) {
+      throw new ApiError({ status: 429, code: 'ACCOUNT_LOCKED', message: `Too many attempts. Try again in ${minutesLeft} minutes.` });
+    }
     const user = findByEmail(email);
     if (!user || user.password !== password) {
+      lockout.recordFailure(key);
       throw new ApiError({ status: 401, code: 'INVALID_CREDENTIALS', message: 'Incorrect email or password' });
     }
+    lockout.reset(key);
     return session(user);
   },
 
@@ -149,6 +165,14 @@ export const mockAuthApi = {
     user.password = password;
     resetTokens.delete(resetToken);
     return { message: 'Password updated' };
+  },
+
+  /** Renews the token pair (the real API: POST /auth/refresh). */
+  async refresh({ refreshToken }) {
+    await wait(DELAY.quick);
+    const user = users.get(refreshToken?.startsWith('mock-refresh.') ? refreshToken.split('.')[1] : undefined);
+    if (!user) throw new ApiError({ status: 401, code: 'INVALID_REFRESH_TOKEN', message: 'Please sign in again' });
+    return { tokens: issueTokens(user) };
   },
 
   async logout() {
