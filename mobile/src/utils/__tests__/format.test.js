@@ -7,6 +7,7 @@ import {
   getInitials,
   isoToDisplayDate,
   maskEmail,
+  normalizeEmail,
   suggestUsername,
 } from '../format';
 
@@ -25,4 +26,8 @@ describe('format helpers', () => {
     assert.equal(getGreeting(new Date(2026, 0, 1, 20)), 'Good evening');
   });
   it('suggests a clean username', () => assert.equal(suggestUsername("  Ali O'Raza "), 'ali.oraza'));
+  it('normalises emails for storing and comparing', () => {
+    assert.equal(normalizeEmail('  Ali.Raza@Gmail.COM '), 'ali.raza@gmail.com');
+    assert.equal(normalizeEmail(), '');
+  });
 });
