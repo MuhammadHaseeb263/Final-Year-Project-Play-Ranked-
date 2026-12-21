@@ -1,6 +1,7 @@
 import ApiError from '../api/ApiError';
 import { tokenStorage } from '../storage/tokenStorage';
 import { normalizeEmail } from '../../utils/format';
+import { SEARCH_RADIUS } from '../../constants/profile';
 
 /**
  * In-memory stand-in for the backend, used when EXPO_PUBLIC_USE_MOCK_API=true.
@@ -38,7 +39,7 @@ const users = new Map([
         { sportId: 'padel', skillLevel: 'INTERMEDIATE' },
       ],
       availability: { sat: ['morning', 'evening'], sun: ['evening'] },
-      searchRadiusKm: 10,
+      searchRadiusKm: SEARCH_RADIUS.default,
       venuePreferences: ['INDOOR'],
       location: { latitude: 31.5204, longitude: 74.3587, label: 'Gulberg, Lahore' },
       profileCompleted: true,
@@ -82,7 +83,7 @@ function newUser({ fullName, email, role, authProvider, password }) {
     avatarUrl: null,
     sports: [],
     availability: {},
-    searchRadiusKm: 10,
+    searchRadiusKm: SEARCH_RADIUS.default,
     venuePreferences: [],
     location: null,
     profileCompleted: false,
