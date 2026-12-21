@@ -18,6 +18,9 @@ export function formatDateInput(text) {
   return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4, 8)].filter(Boolean).join('/');
 }
 
+/** True when diffChanges() found at least one changed field. */
+export const hasChanges = (changes) => Object.keys(changes).length > 0;
+
 /** Builds a PATCH body with only the fields that changed (avoids overwriting with stale data). */
 export function diffChanges(original, edited, fields) {
   return Object.fromEntries(

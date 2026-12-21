@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Button, ConfirmDialog, ErrorBanner, Screen, TextField, TopBar } from '../../../components';
 import AvatarPicker from '../components/AvatarPicker';
@@ -6,12 +6,13 @@ import ProfileBasicsFields from '../components/ProfileBasicsFields';
 import SportChipsEditor from '../components/SportChipsEditor';
 import useForm from '../../../hooks/useForm';
 import useUsernameAvailability, { isUsernameBlocked } from '../hooks/useUsernameAvailability';
+import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 import { EDITABLE_PROFILE_FIELDS, toFormValues } from '../profileMapper';
 import { persistProfile } from '../persistProfile';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { validateEditProfileForm } from '../../../utils/validation';
-import { diffChanges } from '../../../utils/profile';
+import { diffChanges, hasChanges } from '../../../utils/profile';
 import { BIO_MAX_LENGTH } from '../../../constants/profile';
 import { spacing } from '../../../theme';
 
@@ -27,26 +28,14 @@ export default function EditProfileScreen({ navigation }) {
   const { values, errors, formError, isSubmitting, setValue, handleSubmit } = useForm(initialValues, validateEditProfileForm);
   const usernameStatus = useUsernameAvailability(values.username, user.username);
   const [avatarFile, setAvatarFile] = useState(null);
-  const [pendingLeave, setPendingLeave] = useState(null);
-  const savedRef = useRef(false);
 
   const changes = diffChanges(initialValues, values, EDITABLE_PROFILE_FIELDS);
-  const isDirty = Object.keys(changes).length > 0 || Boolean(avatarFile);
-
-  // Ask before leaving with unsaved edits (back button, swipe or hardware back).
-  useEffect(
-    () =>
-      navigation.addListener('beforeRemove', (event) => {
-        if (!isDirty || savedRef.current) return;
-        event.preventDefault();
-        setPendingLeave(event.data.action);
-      }),
-    [navigation, isDirty],
-  );
+  const isDirty = hasChanges(changes) || Boolean(avatarFile);
+  const leaveGuard = useUnsavedChangesGuard(navigation, isDirty);
 
   const save = handleSubmit(async () => {
     await persistProfile({ updateMe: updateProfile, uploadAvatar }, { changes, avatarFile });
-    savedRef.current = true;
+    leaveGuard.allowLeave();
     showToast('Profile updated');
     navigation.goBack();
   });
@@ -76,19 +65,14 @@ export default function EditProfileScreen({ navigation }) {
         </AppText>
       </View>
       <ConfirmDialog
-        visible={Boolean(pendingLeave)}
+        visible={leaveGuard.isAsking}
         title="Discard changes?"
         message="Your edits will be lost."
         confirmLabel="Discard"
         cancelLabel="Keep editing"
         destructive
-        onCancel={() => setPendingLeave(null)}
-        onConfirm={() => {
-          const action = pendingLeave;
-          setPendingLeave(null);
-          savedRef.current = true;
-          navigation.dispatch(action);
-        }}
+        onCancel={leaveGuard.keepEditing}
+        onConfirm={leaveGuard.discard}
       />
     </Screen>
   );
