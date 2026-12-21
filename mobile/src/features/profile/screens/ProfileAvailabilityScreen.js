@@ -4,7 +4,7 @@ import { AppText, Button, Chip, ErrorBanner, ProgressSteps, Screen, SuccessOverl
 import LocationCard from '../components/LocationCard';
 import AvailabilityGrid from '../components/AvailabilityGrid';
 import { useProfileDraft } from '../ProfileDraftContext';
-import { toProfilePayload } from '../profileMapper';
+import { persistProfile } from '../persistProfile';
 import { useAuth } from '../../../context/AuthContext';
 import { userService } from '../../../services';
 import { VENUE_PREFERENCES } from '../../../constants/profile';
@@ -35,8 +35,7 @@ export default function ProfileAvailabilityScreen({ navigation }) {
     setError('');
     try {
       const { avatarFile, ...profile } = draft;
-      let updated = await userService.updateMe({ ...toProfilePayload(profile), profileCompleted: true });
-      if (avatarFile) updated = await userService.uploadAvatar(avatarFile);
+      const updated = await persistProfile(userService, { changes: { ...profile, profileCompleted: true }, avatarFile });
       setCelebrating(true);
       setTimeout(() => applyUser(updated), CELEBRATION_MS); // RootNavigator then shows Home
     } catch (saveError) {

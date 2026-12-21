@@ -6,7 +6,8 @@ import ProfileBasicsFields from '../components/ProfileBasicsFields';
 import SportChipsEditor from '../components/SportChipsEditor';
 import useForm from '../../../hooks/useForm';
 import useUsernameAvailability, { isUsernameBlocked } from '../hooks/useUsernameAvailability';
-import { EDITABLE_PROFILE_FIELDS, toFormValues, toProfilePayload } from '../profileMapper';
+import { EDITABLE_PROFILE_FIELDS, toFormValues } from '../profileMapper';
+import { persistProfile } from '../persistProfile';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { validateEditProfileForm } from '../../../utils/validation';
@@ -44,8 +45,7 @@ export default function EditProfileScreen({ navigation }) {
   );
 
   const save = handleSubmit(async () => {
-    if (Object.keys(changes).length > 0) await updateProfile(toProfilePayload(changes));
-    if (avatarFile) await uploadAvatar(avatarFile);
+    await persistProfile({ updateMe: updateProfile, uploadAvatar }, { changes, avatarFile });
     savedRef.current = true;
     showToast('Profile updated');
     navigation.goBack();
