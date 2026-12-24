@@ -1,3 +1,6 @@
+/** One canonical form for every email we send or compare: " Ali@Gmail.com " -> "ali@gmail.com". */
+export const normalizeEmail = (email = '') => email.trim().toLowerCase();
+
 /** "ali.raza@gmail.com" -> "a***@gmail.com" (S08 Verify OTP subtitle). */
 export function maskEmail(email = '') {
   const [name, domain] = email.split('@');

@@ -20,6 +20,8 @@ let onSessionExpired = () => {};
 export const setSessionExpiredHandler = (handler) => {
   onSessionExpired = handler;
 };
+/** Lets the mock API's refresh wrapper sign the user out the same way. */
+export const notifySessionExpired = () => onSessionExpired();
 
 httpClient.interceptors.request.use(async (request) => {
   const { accessToken } = await tokenStorage.getTokens();

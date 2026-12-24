@@ -11,7 +11,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "eslint .",
-    "test": "tsx --test \"src/**/__tests__/*.test.js\"",
+    "test": "tsx --require ./test-support/setup.cjs --test \"src/**/__tests__/*.test.js\"",
     "format": "prettier --write \"src/**/*.js\" App.js"
   },
   "dependencies": {
@@ -20,13 +20,13 @@
     "@expo-google-fonts/sora": "*",
     "@expo/metro-runtime": "*",
     "@expo/vector-icons": "*",
-    "@react-native-async-storage/async-storage": "*",
-    "@react-native-community/slider": "*",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-community/slider": "5.2.1",
     "@react-navigation/bottom-tabs": "^7.0.0",
     "@react-navigation/native": "^7.0.0",
     "@react-navigation/native-stack": "^7.0.0",
     "axios": "^1.7.0",
-    "expo": "~58.0.0",
+    "expo": "~58.1.5",
     "expo-auth-session": "*",
     "expo-crypto": "*",
     "expo-font": "*",
@@ -37,12 +37,12 @@
     "expo-splash-screen": "*",
     "expo-status-bar": "*",
     "expo-web-browser": "*",
-    "react": "*",
-    "react-dom": "*",
-    "react-native": "*",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
     "react-native-safe-area-context": "*",
     "react-native-screens": "*",
-    "react-native-web": "*"
+    "react-native-web": "^0.21.4"
   },
   "devDependencies": {
     "@babel/core": "^7.25.0",

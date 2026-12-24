@@ -1,11 +1,13 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Chip, ErrorBanner, Icon, Screen, TextField, TopBar } from '../../../components';
+import { Button, Chip, ErrorBanner, Icon, Screen, TopBar } from '../../../components';
 import AuthHeader from '../components/AuthHeader';
+import EmailField from '../components/EmailField';
 import useForm from '../../../hooks/useForm';
 import { useToast } from '../../../context/ToastContext';
 import { authService } from '../../../services';
 import { compactErrors, validateEmail } from '../../../utils/validation';
+import { normalizeEmail } from '../../../utils/format';
 import { ROUTES } from '../../../navigation/routes';
 import { colors, spacing } from '../../../theme';
 
@@ -24,7 +26,7 @@ export default function ForgotPasswordScreen({ navigation, route }) {
   );
 
   const submit = handleSubmit(async ({ email, method }) => {
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = normalizeEmail(email);
     await authService.requestPasswordReset({ email: normalizedEmail, method });
     if (method === METHODS.OTP) {
       navigation.navigate(ROUTES.VERIFY_OTP, { email: normalizedEmail });
@@ -47,12 +49,7 @@ export default function ForgotPasswordScreen({ navigation, route }) {
       </AuthHeader>
       <View style={styles.form}>
         <ErrorBanner message={formError} />
-        <TextField
-          label="Email"
-          placeholder="ali.raza@gmail.com"
-          leftIcon="mail-outline"
-          keyboardType="email-address"
-          autoCapitalize="none"
+        <EmailField
           value={values.email}
           onChangeText={field('email')}
           onSubmitEditing={submit}
