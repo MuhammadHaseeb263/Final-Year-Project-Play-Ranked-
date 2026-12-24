@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { diffChanges, formatDateInput, toggleSlot } from '../profile';
+import { diffChanges, formatDateInput, hasChanges, toggleInList, toggleSlot } from '../profile';
 
 describe('profile helpers', () => {
   it('toggles availability slots and drops empty days', () => {
@@ -16,5 +16,15 @@ describe('profile helpers', () => {
     const original = { fullName: 'Ali', bio: '', sports: [{ sportId: 'padel' }] };
     const edited = { fullName: 'Ali', bio: 'Hi', sports: [{ sportId: 'padel' }] };
     assert.deepEqual(diffChanges(original, edited, ['fullName', 'bio', 'sports']), { bio: 'Hi' });
+  });
+  it('toggles an item in a list without changing the original', () => {
+    const list = ['INDOOR'];
+    assert.deepEqual(toggleInList(list, 'OUTDOOR'), ['INDOOR', 'OUTDOOR']);
+    assert.deepEqual(toggleInList(list, 'INDOOR'), []);
+    assert.deepEqual(list, ['INDOOR']);
+  });
+  it('hasChanges is true only when a field changed', () => {
+    assert.equal(hasChanges({}), false);
+    assert.equal(hasChanges({ bio: 'x' }), true);
   });
 });

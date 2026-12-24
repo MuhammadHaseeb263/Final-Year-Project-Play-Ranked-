@@ -3,12 +3,13 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Icon, SegmentedControl, SelectField, TextField } from '../../../components';
 import { CITIES, GENDERS } from '../../../constants/profile';
 import { formatDateInput } from '../../../utils/profile';
+import { USERNAME_STATUS } from '../hooks/useUsernameAvailability';
 import { colors, spacing } from '../../../theme';
 
 const STATUS_ICON = {
-  checking: <ActivityIndicator size="small" color={colors.textMuted} />,
-  available: <Icon name="checkmark-circle" size={20} color={colors.success} />,
-  taken: <Icon name="close-circle" size={20} color={colors.error} />,
+  [USERNAME_STATUS.CHECKING]: <ActivityIndicator size="small" color={colors.textMuted} />,
+  [USERNAME_STATUS.AVAILABLE]: <Icon name="checkmark-circle" size={20} color={colors.success} />,
+  [USERNAME_STATUS.TAKEN]: <Icon name="close-circle" size={20} color={colors.error} />,
 };
 
 /**
@@ -17,7 +18,7 @@ const STATUS_ICON = {
  * (from useUsernameAvailability) so it can block saving while a name is taken.
  */
 export default function ProfileBasicsFields({ values, errors, setValue, usernameStatus }) {
-  const usernameError = errors.username || (usernameStatus === 'taken' ? 'This username is taken' : '');
+  const usernameError = errors.username || (usernameStatus === USERNAME_STATUS.TAKEN ? 'This username is taken' : '');
 
   return (
     <View style={styles.fields}>
@@ -39,7 +40,7 @@ export default function ProfileBasicsFields({ values, errors, setValue, username
         value={values.username}
         onChangeText={(text) => setValue('username', text.toLowerCase().replace(/\s/g, ''))}
         rightElement={STATUS_ICON[usernameStatus]}
-        helper={usernameStatus === 'available' ? 'Username is available' : undefined}
+        helper={usernameStatus === USERNAME_STATUS.AVAILABLE ? 'Username is available' : undefined}
         error={usernameError}
       />
       <TextField

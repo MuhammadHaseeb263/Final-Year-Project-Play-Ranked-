@@ -1,0 +1,252 @@
+openapi: 3.0.3
+info:
+  title: PlayRanked API – Epic 1 (User Accounts)
+  version: 2.0.0
+  description: |
+    Contract between the mobile app (mobile/src/services/api) and the backend.
+    The mock API (mobile/src/services/mock/mockApi.js) follows the same responses and error codes.
+    Security policy (SCRUM-27): access token valid 60 minutes; 5 failed logins lock the email for 15 minutes.
+servers:
+  - url: http://localhost:5000/api/v1
+tags:
+  - name: auth
+  - name: users
+paths:
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Register with email and password (US-01)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName, email, password, role]
+              properties:
+                fullName: { type: string, example: Ali Raza, description: 2-50 letters, spaces, dots or hyphens }
+                email: { type: string, format: email, example: ali.raza@gmail.com, description: stored trimmed and lower-case }
+                password: { type: string, example: Playranked@1, description: at least 8 characters, 1 uppercase, 1 number, 1 symbol }
+                role: { $ref: '#/components/schemas/Role' }
+      responses:
+        '201': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409': { description: EMAIL_TAKEN (field error on "email"), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Log in with email and password (US-03)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '401': { description: INVALID_CREDENTIALS – one generic message, "Incorrect email or password", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: ACCOUNT_LOCKED – "Too many attempts. Try again in N minutes." (SCRUM-27), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /auth/google:
+    post:
+      tags: [auth]
+      summary: Sign in with Google (US-02); first sign-in creates the account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idToken]
+              properties:
+                idToken: { type: string, description: Google ID token, checked by the server }
+                role: { $ref: '#/components/schemas/Role' }
+      responses:
+        '200':
+          description: Session; isNewUser tells the app to open profile setup
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Session'
+                  - type: object
+                    properties: { isNewUser: { type: boolean } }
+        '401': { description: INVALID_GOOGLE_TOKEN, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: Renew the token pair (SCRUM-27)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [refreshToken], properties: { refreshToken: { type: string } } }
+      responses:
+        '200': { description: New tokens, content: { application/json: { schema: { type: object, properties: { tokens: { $ref: '#/components/schemas/Tokens' } } } } } }
+        '401': { description: INVALID_REFRESH_TOKEN – the app signs the user out, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: End the session (refresh token is revoked)
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { refreshToken: { type: string } } }
+      responses:
+        '200': { description: Logged out }
+  /auth/password/forgot:
+    post:
+      tags: [auth]
+      summary: Send a reset OTP or link by email (US-04 step 1)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, method]
+              properties:
+                email: { type: string, format: email }
+                method: { type: string, enum: [OTP, LINK] }
+      responses:
+        '200': { description: Recovery code or link sent }
+        '404': { description: EMAIL_NOT_FOUND (field error on "email"), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /auth/password/verify-otp:
+    post:
+      tags: [auth]
+      summary: Check the 6-digit code (US-04 step 2)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, otp]
+              properties:
+                email: { type: string, format: email }
+                otp: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200': { description: Code accepted, content: { application/json: { schema: { type: object, properties: { resetToken: { type: string } } } } } }
+        '400': { description: INVALID_OTP – "Invalid or expired code", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /auth/password/reset:
+    post:
+      tags: [auth]
+      summary: Set a new password (US-04 step 3); the reset token works once
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resetToken, password]
+              properties:
+                resetToken: { type: string }
+                password: { type: string, description: same rules as registration }
+      responses:
+        '200': { description: Password updated }
+        '400': { description: INVALID_RESET_TOKEN, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /users/me:
+    get:
+      tags: [users]
+      summary: The signed-in user
+      security: [{ bearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [users]
+      summary: Update profile fields (US-05); send only the fields that changed
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfileUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: USERNAME_TAKEN (field error on "username"), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /users/username-availability:
+    get:
+      tags: [users]
+      summary: Is this username free? (checked while typing)
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: username, in: query, required: true, schema: { type: string, pattern: '^[a-z0-9_.]{3,20}$' } }
+      responses:
+        '200': { description: Result, content: { application/json: { schema: { type: object, properties: { available: { type: boolean } } } } } }
+  /users/me/avatar:
+    post:
+      tags: [users]
+      summary: Upload a profile picture (US-05); JPG or PNG only
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { avatar: { type: string, format: binary } } }
+      responses:
+        '200': { $ref: '#/components/responses/User' }
+        '400': { description: INVALID_FILE_TYPE – "Only JPG or PNG allowed", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  responses:
+    Session: { description: Signed in, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+    User: { description: The user, content: { application/json: { schema: { type: object, properties: { user: { $ref: '#/components/schemas/User' } } } } } }
+    ValidationError: { description: VALIDATION_ERROR with one entry per invalid field, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Unauthorized: { description: UNAUTHORIZED or TOKEN_EXPIRED (the app renews once, then signs out), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  schemas:
+    Role: { type: string, enum: [PLAYER, ORGANIZER, VENDOR] }
+    Tokens:
+      type: object
+      properties:
+        accessToken: { type: string, description: JWT, valid 60 minutes }
+        refreshToken: { type: string }
+    Session:
+      type: object
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        tokens: { $ref: '#/components/schemas/Tokens' }
+    Sport:
+      type: object
+      properties:
+        sportId: { type: string, example: padel }
+        skillLevel: { type: string, enum: [BEGINNER, INTERMEDIATE, ADVANCED, PRO] }
+    ProfileUpdate:
+      type: object
+      properties:
+        fullName: { type: string }
+        username: { type: string, pattern: '^[a-z0-9_.]{3,20}$' }
+        dateOfBirth: { type: string, format: date, nullable: true, description: YYYY-MM-DD, at least 13 years old }
+        gender: { type: string, enum: [MALE, FEMALE, OTHER] }
+        city: { type: string }
+        bio: { type: string, maxLength: 150 }
+        sports: { type: array, items: { $ref: '#/components/schemas/Sport' } }
+        availability: { type: object, additionalProperties: { type: array, items: { type: string, enum: [morning, afternoon, evening, night] } } }
+        searchRadiusKm: { type: integer, minimum: 2, maximum: 50, default: 10 }
+        venuePreferences: { type: array, items: { type: string, enum: [INDOOR, OUTDOOR] } }
+        location: { type: object, nullable: true, properties: { latitude: { type: number }, longitude: { type: number }, label: { type: string } } }
+        profileCompleted: { type: boolean }
+    User:
+      allOf:
+        - $ref: '#/components/schemas/ProfileUpdate'
+        - type: object
+          properties:
+            id: { type: string }
+            email: { type: string, format: email }
+            role: { $ref: '#/components/schemas/Role' }
+            authProvider: { type: string, enum: [LOCAL, GOOGLE] }
+            avatarUrl: { type: string, nullable: true }
+    Error:
+      type: object
+      properties:
+        code: { type: string, example: EMAIL_TAKEN }
+        message: { type: string }
+        details:
+          type: array
+          items: { type: object, properties: { field: { type: string }, message: { type: string } } }

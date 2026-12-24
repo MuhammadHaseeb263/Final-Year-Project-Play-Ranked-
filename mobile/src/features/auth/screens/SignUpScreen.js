@@ -13,12 +13,14 @@ import {
   TopBar,
 } from '../../../components';
 import AuthHeader from '../components/AuthHeader';
+import EmailField from '../components/EmailField';
 import FooterLink from '../components/FooterLink';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import useForm from '../../../hooks/useForm';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { validateSignUpForm } from '../../../utils/validation';
+import { normalizeEmail } from '../../../utils/format';
 import { getRoleOption, ROLES } from '../../../constants/roles';
 import { ROUTES } from '../../../navigation/routes';
 import { radius, spacing } from '../../../theme';
@@ -41,7 +43,7 @@ export default function SignUpScreen({ navigation, route }) {
   const confirmRef = useRef(null);
 
   const submit = handleSubmit(async ({ fullName, email, password }) => {
-    await register({ fullName: fullName.trim(), email: email.trim().toLowerCase(), password, role });
+    await register({ fullName: fullName.trim(), email: normalizeEmail(email), password, role });
     showToast('Account created');
     // RootNavigator now switches to profile setup (player) or the role home (organiser / vendor).
   });
@@ -71,14 +73,8 @@ export default function SignUpScreen({ navigation, route }) {
           onSubmitEditing={() => emailRef.current?.focus()}
           error={errors.fullName}
         />
-        <TextField
+        <EmailField
           ref={emailRef}
-          label="Email"
-          placeholder="ali.raza@gmail.com"
-          leftIcon="mail-outline"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          textContentType="emailAddress"
           returnKeyType="next"
           value={values.email}
           onChangeText={field('email')}

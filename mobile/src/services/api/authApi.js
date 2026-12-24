@@ -27,5 +27,8 @@ export const authApi = {
   resetPassword: ({ resetToken, password }) =>
     httpClient.post('/auth/password/reset', { resetToken, password }).then((r) => r.data),
 
+  /** SCRUM-27: renews the token pair (httpClient calls it on a 401). */
+  refresh: ({ refreshToken }) => httpClient.post('/auth/refresh', { refreshToken }).then((r) => r.data),
+
   logout: (refreshToken) => httpClient.post('/auth/logout', { refreshToken }).then((r) => r.data),
 };

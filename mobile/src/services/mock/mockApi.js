@@ -1,17 +1,24 @@
 import ApiError from '../api/ApiError';
 import { tokenStorage } from '../storage/tokenStorage';
+import { normalizeEmail } from '../../utils/format';
+import { SEARCH_RADIUS } from '../../constants/profile';
+import { DEMO_ACCOUNT, DEMO_OTP } from '../../config/demo';
+import { LOGIN_LOCKOUT, MINUTE_MS, SESSION } from '../../config/security';
+import { clock } from './clock';
+import { createLoginLockout } from './loginLockout';
 
 /**
  * In-memory stand-in for the backend, used when EXPO_PUBLIC_USE_MOCK_API=true.
  * It has the same functions, responses and error codes as authApi/userApi, so screens
  * cannot tell the difference. Data resets when the app reloads.
  *
- * Demo account: ali.raza@gmail.com / Playranked@1   Demo OTP: 123456
+ * Demo account and OTP come from config/demo.js.
  */
-export const MOCK_OTP = '123456';
-const NETWORK_DELAY_MS = 600;
 
-const wait = (ms = NETWORK_DELAY_MS) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Simulated network delays, so loading states can be seen in demos. */
+const DELAY = { write: 600, read: 300, quick: 200 };
+
+const wait = (ms = DELAY.write) => new Promise((resolve) => setTimeout(resolve, ms));
 let nextId = 2;
 
 const users = new Map([
@@ -20,8 +27,8 @@ const users = new Map([
     {
       id: 'u1',
       fullName: 'Ali Raza',
-      email: 'ali.raza@gmail.com',
-      password: 'Playranked@1',
+      email: DEMO_ACCOUNT.email,
+      password: DEMO_ACCOUNT.password,
       role: 'PLAYER',
       authProvider: 'LOCAL',
       username: 'ali.raza',
@@ -35,7 +42,7 @@ const users = new Map([
         { sportId: 'padel', skillLevel: 'INTERMEDIATE' },
       ],
       availability: { sat: ['morning', 'evening'], sun: ['evening'] },
-      searchRadiusKm: 10,
+      searchRadiusKm: SEARCH_RADIUS.default,
       venuePreferences: ['INDOOR'],
       location: { latitude: 31.5204, longitude: 74.3587, label: 'Gulberg, Lahore' },
       profileCompleted: true,
@@ -43,16 +50,27 @@ const users = new Map([
   ],
 ]);
 const resetTokens = new Map(); // resetToken -> userId
+const lockout = createLoginLockout({ maxAttempts: LOGIN_LOCKOUT.maxAttempts, lockMs: LOGIN_LOCKOUT.lockMinutes * MINUTE_MS, now: () => clock.now() });
 
 const toPublicUser = ({ password: _password, ...user }) => ({ ...user });
+
+/** An error tied to one form field, shown under that input (same shape as the backend). */
+const fieldError = (status, code, field, message) =>
+  new ApiError({ status, code, message, details: [{ field, message }] });
+
+const isUsernameTaken = (username, exceptUserId) =>
+  [...users.values()].some((other) => other.id !== exceptUserId && other.username === username);
 const findByEmail = (email) =>
-  [...users.values()].find((user) => user.email === email.trim().toLowerCase());
+  [...users.values()].find((user) => user.email === normalizeEmail(email));
+
+/** Access tokens carry their expiry time: "mock-access.<userId>.<expiresAtMs>". */
+const issueTokens = (user) => ({
+  accessToken: `mock-access.${user.id}.${clock.now() + SESSION.accessTokenMinutes * MINUTE_MS}`,
+  refreshToken: `mock-refresh.${user.id}`,
+});
 
 function session(user) {
-  return {
-    user: toPublicUser(user),
-    tokens: { accessToken: `mock-access.${user.id}`, refreshToken: `mock-refresh.${user.id}` },
-  };
+  return { user: toPublicUser(user), tokens: issueTokens(user) };
 }
 
 function newUser({ fullName, email, role, authProvider, password }) {
@@ -60,7 +78,7 @@ function newUser({ fullName, email, role, authProvider, password }) {
   const user = {
     id,
     fullName: fullName.trim(),
-    email: email.trim().toLowerCase(),
+    email: normalizeEmail(email),
     password,
     role,
     authProvider,
@@ -72,7 +90,7 @@ function newUser({ fullName, email, role, authProvider, password }) {
     avatarUrl: null,
     sports: [],
     availability: {},
-    searchRadiusKm: 10,
+    searchRadiusKm: SEARCH_RADIUS.default,
     venuePreferences: [],
     location: null,
     profileCompleted: false,
@@ -83,31 +101,33 @@ function newUser({ fullName, email, role, authProvider, password }) {
 
 async function currentUser() {
   const { accessToken } = await tokenStorage.getTokens();
-  const user = users.get(accessToken?.split('.')[1]);
+  const [, userId, expiresAt] = accessToken?.split('.') ?? [];
+  const user = users.get(userId);
   if (!user) throw new ApiError({ status: 401, code: 'UNAUTHORIZED', message: 'Please sign in again' });
+  if (!(Number(expiresAt) > clock.now())) throw new ApiError({ status: 401, code: 'TOKEN_EXPIRED', message: 'Your session expired' });
   return user;
 }
 
 export const mockAuthApi = {
   async register({ fullName, email, password, role }) {
     await wait();
-    if (findByEmail(email)) {
-      throw new ApiError({
-        status: 409,
-        code: 'EMAIL_TAKEN',
-        message: 'An account with this email already exists',
-        details: [{ field: 'email', message: 'An account with this email already exists' }],
-      });
-    }
+    if (findByEmail(email)) throw fieldError(409, 'EMAIL_TAKEN', 'email', 'An account with this email already exists');
     return session(newUser({ fullName, email, role, authProvider: 'LOCAL', password }));
   },
 
   async login({ email, password }) {
     await wait();
+    const key = normalizeEmail(email);
+    const minutesLeft = lockout.minutesLocked(key);
+    if (minutesLeft > 0) {
+      throw new ApiError({ status: 429, code: 'ACCOUNT_LOCKED', message: `Too many attempts. Try again in ${minutesLeft} minutes.` });
+    }
     const user = findByEmail(email);
     if (!user || user.password !== password) {
+      lockout.recordFailure(key);
       throw new ApiError({ status: 401, code: 'INVALID_CREDENTIALS', message: 'Incorrect email or password' });
     }
+    lockout.reset(key);
     return session(user);
   },
 
@@ -122,22 +142,15 @@ export const mockAuthApi = {
 
   async requestPasswordReset({ email }) {
     await wait();
-    if (!findByEmail(email)) {
-      throw new ApiError({
-        status: 404,
-        code: 'EMAIL_NOT_FOUND',
-        message: 'No account found with this email',
-        details: [{ field: 'email', message: 'No account found with this email' }],
-      });
-    }
-    console.warn(`[mock] Password reset OTP for ${email}: ${MOCK_OTP}`);
+    if (!findByEmail(email)) throw fieldError(404, 'EMAIL_NOT_FOUND', 'email', 'No account found with this email');
+    console.warn(`[mock] Password reset OTP for ${email}: ${DEMO_OTP}`);
     return { message: 'Recovery code sent' };
   },
 
   async verifyResetOtp({ email, otp }) {
     await wait();
     const user = findByEmail(email);
-    if (!user || otp !== MOCK_OTP) {
+    if (!user || otp !== DEMO_OTP) {
       throw new ApiError({ status: 400, code: 'INVALID_OTP', message: 'Invalid or expired code' });
     }
     const resetToken = `mock-reset.${user.id}.${Date.now()}`;
@@ -154,41 +167,40 @@ export const mockAuthApi = {
     return { message: 'Password updated' };
   },
 
+  /** Renews the token pair (the real API: POST /auth/refresh). */
+  async refresh({ refreshToken }) {
+    await wait(DELAY.quick);
+    const user = users.get(refreshToken?.startsWith('mock-refresh.') ? refreshToken.split('.')[1] : undefined);
+    if (!user) throw new ApiError({ status: 401, code: 'INVALID_REFRESH_TOKEN', message: 'Please sign in again' });
+    return { tokens: issueTokens(user) };
+  },
+
   async logout() {
-    await wait(200);
+    await wait(DELAY.quick);
     return { message: 'Logged out' };
   },
 };
 
 export const mockUserApi = {
   async getMe() {
-    await wait(300);
+    await wait(DELAY.read);
     return toPublicUser(await currentUser());
   },
 
   async updateMe(changes) {
     await wait();
     const user = await currentUser();
-    if (changes.username) {
-      const taken = [...users.values()].some((other) => other.id !== user.id && other.username === changes.username);
-      if (taken) {
-        throw new ApiError({
-          status: 409,
-          code: 'USERNAME_TAKEN',
-          message: 'This username is taken',
-          details: [{ field: 'username', message: 'This username is taken' }],
-        });
-      }
+    if (changes.username && isUsernameTaken(changes.username, user.id)) {
+      throw fieldError(409, 'USERNAME_TAKEN', 'username', 'This username is taken');
     }
     Object.assign(user, changes);
     return toPublicUser(user);
   },
 
   async checkUsername(username) {
-    await wait(300);
+    await wait(DELAY.read);
     const me = await currentUser();
-    const available = ![...users.values()].some((user) => user.id !== me.id && user.username === username);
-    return { available };
+    return { available: !isUsernameTaken(username, me.id) };
   },
 
   async uploadAvatar(file) {

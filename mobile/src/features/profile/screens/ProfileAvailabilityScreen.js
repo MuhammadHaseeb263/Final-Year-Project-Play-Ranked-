@@ -4,10 +4,11 @@ import { AppText, Button, Chip, ErrorBanner, ProgressSteps, Screen, SuccessOverl
 import LocationCard from '../components/LocationCard';
 import AvailabilityGrid from '../components/AvailabilityGrid';
 import { useProfileDraft } from '../ProfileDraftContext';
-import { toProfilePayload } from '../profileMapper';
+import { persistProfile } from '../persistProfile';
 import { useAuth } from '../../../context/AuthContext';
 import { userService } from '../../../services';
 import { VENUE_PREFERENCES } from '../../../constants/profile';
+import { toggleInList } from '../../../utils/profile';
 import { spacing } from '../../../theme';
 
 const CELEBRATION_MS = 1500;
@@ -23,20 +24,14 @@ export default function ProfileAvailabilityScreen({ navigation }) {
   const [error, setError] = useState('');
   const [celebrating, setCelebrating] = useState(false);
 
-  const togglePreference = (value) =>
-    updateDraft({
-      venuePreferences: draft.venuePreferences.includes(value)
-        ? draft.venuePreferences.filter((item) => item !== value)
-        : [...draft.venuePreferences, value],
-    });
+  const togglePreference = (value) => updateDraft({ venuePreferences: toggleInList(draft.venuePreferences, value) });
 
   const finish = async () => {
     setSaving(true);
     setError('');
     try {
       const { avatarFile, ...profile } = draft;
-      let updated = await userService.updateMe({ ...toProfilePayload(profile), profileCompleted: true });
-      if (avatarFile) updated = await userService.uploadAvatar(avatarFile);
+      const updated = await persistProfile(userService, { changes: { ...profile, profileCompleted: true }, avatarFile });
       setCelebrating(true);
       setTimeout(() => applyUser(updated), CELEBRATION_MS); // RootNavigator then shows Home
     } catch (saveError) {

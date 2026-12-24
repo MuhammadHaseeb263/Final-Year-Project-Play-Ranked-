@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText, Button, OtpInput, Screen, TopBar } from '../../../components';
 import AuthHeader from '../components/AuthHeader';
+import DemoHint from '../components/DemoHint';
 import useCountdown from '../../../hooks/useCountdown';
 import { useToast } from '../../../context/ToastContext';
 import { authService } from '../../../services';
-import { MOCK_OTP } from '../../../services/mock/mockApi';
 import { config } from '../../../config/env';
+import { DEMO_OTP } from '../../../config/demo';
 import { formatCountdown, maskEmail } from '../../../utils/format';
 import { ROUTES } from '../../../navigation/routes';
 import { spacing } from '../../../theme';
@@ -74,11 +75,7 @@ export default function VerifyOtpScreen({ navigation, route }) {
             Resend code in {formatCountdown(remaining)}
           </AppText>
         )}
-        {config.useMockApi && (
-          <AppText variant="caption" color="muted" align="center">
-            Demo code: {MOCK_OTP}
-          </AppText>
-        )}
+        <DemoHint>Demo code: {DEMO_OTP}</DemoHint>
       </View>
     </Screen>
   );

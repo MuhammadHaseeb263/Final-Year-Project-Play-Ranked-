@@ -91,5 +91,9 @@ Screenshots are in [docs/screenshots](docs/screenshots).
 npm test
 ```
 
-Covers the password policy, all form validators (including AC-05 "Only JPG or PNG allowed"),
-date and email formatting, availability toggling, and the profile change-diff used by Edit Profile.
+85 tests: the password policy, all form validators (including AC-05 "Only JPG or PNG allowed"),
+the mock API (register, login, Google, password recovery, profile), login lockout and token expiry
+(SCRUM-27), 18 registration tests (SCRUM-26) and the profile helpers. `test-support/setup.cjs` stubs
+native modules so plain Node can run them. GitHub Actions runs `npm test` on every pull request.
+
+The API contract shared with the backend is in [`../docs/api/openapi.yaml`](../docs/api/openapi.yaml).
